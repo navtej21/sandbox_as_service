@@ -1,0 +1,18 @@
+{
+  "name": "sandbox-api",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "bun check",
+    "test:limits": "bun test tests/limits.test.ts",
+    "test:api": "bun test tests/api.test.ts",
+    "test": "bun run test:limits && bun run test:api"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^7"
+  }
+}

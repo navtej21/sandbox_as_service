@@ -45,3 +45,9 @@ export async function execCommand(id:string,cmd:string){
     checkId(id);
     return  docker(["exec",`sbx-${id}`,"sh","-c",cmd]);
 }
+
+export async function destroySandbox(id: string) {
+  checkId(id);
+  const r = await docker(["rm", "-f", `sbx-${id}`]);
+  if (r.exitCode !== 0) throw new Error(`destroy failed: ${r.stderr.trim()}`);
+}

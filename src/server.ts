@@ -4,7 +4,7 @@ const apikey=process.env.API_KEY;
 
 
 
-import { createSandbox, destroySandbox, execCommand } from "./docker";
+import { createSandbox, destroySandbox, docker, execCommand } from "./docker";
 
 const MAX_SANDBOXES = 5;
 const sandboxes = new Map<string, { createdAt: number }>();
@@ -68,6 +68,17 @@ if (!isAuthed(req)) return err("invalid or missing api key", 401);
 }
 
 
+export async function destroyAllSandboxes() {
+  const ls = await docker(["ps", "-aq", "--filter", "label=sandbox=1"]);
+  if (ls.exitCode !== 0) throw new Error(`list failed: ${ls.stderr.trim()}`);
+  const ids = ls.stdout.split("\n").map((s) => s.trim()).filter(Boolean);
+  if (ids.length > 0) {
+    const rm = await docker(["rm", "-f", ...ids]);
+    if (rm.exitCode !== 0) throw new Error(`remove failed: ${rm.stderr.trim()}`);
+  }
+  return ids.length;
+}
+
 function json(data: unknown, status = 200) {
   return Response.json(data, { status });
 }
@@ -96,4 +107,6 @@ Bun.serve({
 });
 
 console.log("listening on :3000");
+const removed=await destroyAllSandboxes();
+console.log("starting from scratch");
 

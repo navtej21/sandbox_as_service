@@ -117,6 +117,8 @@ export async function execCommand(id: string, cmd: string, timeoutSec = 10) {
   return { ...r, ms, reason };
 }
 
+
+
 export async function destroySandbox(id: string) {
   checkId(id);
   const r = await docker(["rm", "-f", `sbx-${id}`]);

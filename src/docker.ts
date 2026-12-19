@@ -26,17 +26,19 @@ export function checkId(id:string){
     }
 }
 
-export async function createSandbox(id:string){
-
-    checkId(id);
-    const r = await docker([
+export async function createSandbox(id: string) {
+  checkId(id);
+  const r = await docker([
     "run", "-d",
     "--name", `sbx-${id}`,
     "--label", "sandbox=1",
     "--network", "none",
+    "--user", "1000:1000",
+    "--read-only",
+    "--tmpfs", "/tmp:rw,size=32m",
+    "--tmpfs", "/work:rw,size=64m,uid=1000,gid=1000",
     "alpine:3.20", "sleep", "86400",
   ]);
-
   if (r.exitCode !== 0) throw new Error(`create failed: ${r.stderr.trim()}`);
 }
 

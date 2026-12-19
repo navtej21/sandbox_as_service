@@ -4,7 +4,7 @@ const apikey=process.env.API_KEY;
 
 
 
-import { createSandbox, execCommand } from "./docker";
+import { createSandbox, destroySandbox, execCommand } from "./docker";
 
 const MAX_SANDBOXES = 5;
 const sandboxes = new Map<string, { createdAt: number }>();
@@ -49,6 +49,23 @@ async function execHandler(req: Request & { params: { id: string } }) {
   return json(result);
 }
 
+async function deleteHandler(req:Request & {params:{id:string}}){
+if (!isAuthed(req)) return err("invalid or missing api key", 401);
+  const id = req.params.id;
+  if (!sandboxes.has(id)) return err("sandbox not found", 404);
+
+
+  try{
+    await destroySandbox(id);
+  }
+  catch(msg){
+    console.log("destroying failed",msg);
+   return err("could not destroy sandbox", 500);
+  }
+  sandboxes.delete(id);
+  return json({ok:true});
+
+}
 
 
 function json(data: unknown, status = 200) {
@@ -70,7 +87,8 @@ Bun.serve({
       return json({ ok: true });
     },
     "/sandboxes":{POST:createHandler},
-    "/sandboxes/:id/exec":{POST:execHandler}
+    "/sandboxes/:id/exec":{POST:execHandler},
+    "/sandboxes/:id":{DELETE:deleteHandler}
   },
   fetch() {
     return err("not found", 404);

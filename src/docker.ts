@@ -33,6 +33,7 @@ export async function createSandbox(id:string){
     "run", "-d",
     "--name", `sbx-${id}`,
     "--label", "sandbox=1",
+    "--network", "none",
     "alpine:3.20", "sleep", "86400",
   ]);
 

@@ -29,7 +29,7 @@ export function checkId(id:string){
 export async function createSandbox(id: string) {
   checkId(id);
   const r = await docker([
-    "run", "-d",
+    "run", "-d", "--init",
     "--name", `sbx-${id}`,
     "--label", "sandbox=1",
     "--network", "none",
@@ -37,17 +37,27 @@ export async function createSandbox(id: string) {
     "--read-only",
     "--tmpfs", "/tmp:rw,size=32m",
     "--tmpfs", "/work:rw,size=64m,uid=1000,gid=1000",
+    "--memory", "256m",
+    "--memory-swap", "256m",
+    "--cpus", "0.5",
+    "--pids-limit", "128",
     "alpine:3.20", "sleep", "86400",
   ]);
   if (r.exitCode !== 0) throw new Error(`create failed: ${r.stderr.trim()}`);
 }
 
-
-export async function execCommand(id:string,cmd:string){
-
-    checkId(id);
-    return  docker(["exec",`sbx-${id}`,"sh","-c",cmd]);
+export async function execCommand(id: string, cmd: string, timeoutSec = 10) {
+  checkId(id);
+  const t = Number.isFinite(timeoutSec)
+    ? Math.min(Math.max(Math.floor(timeoutSec), 1), 60)
+    : 10;
+  return docker([
+    "exec", "-w", "/work", `sbx-${id}`,
+    "timeout", "-s", "KILL", String(t),
+    "sh", "-c", cmd,
+  ]);
 }
+
 
 export async function destroySandbox(id: string) {
   checkId(id);

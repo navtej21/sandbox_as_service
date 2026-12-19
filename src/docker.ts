@@ -1,3 +1,10 @@
+import { stdout } from "bun";
+
+
+
+const ID_RE=/^[a-z0-9]{1,32}/;
+
+
 export async function docker(args: string[]) {
 
     const p=Bun.spawn(["docker",...args],{stdout:"pipe",stderr:"pipe"});
@@ -8,4 +15,25 @@ export async function docker(args: string[]) {
   ]);
   const exitCode = await p.exited;
   return { stdout, stderr, exitCode };
+}
+
+
+export function checkId(id:string){
+    const flag=ID_RE.test(id);
+    if(!flag){
+        throw new Error("invalid container id");
+    }
+}
+
+export async function createSandbox(id:string){
+
+    checkId(id);
+    const r = await docker([
+    "run", "-d",
+    "--name", `sbx-${id}`,
+    "--label", "sandbox=1",
+    "alpine:3.20", "sleep", "86400",
+  ]);
+
+  if (r.exitCode !== 0) throw new Error(`create failed: ${r.stderr.trim()}`);
 }

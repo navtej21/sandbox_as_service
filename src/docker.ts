@@ -3,17 +3,44 @@ import { check } from "zod";
 
 const ID_RE = /^[a-z0-9]{1,32}/;
 export type Reason = "ok" | "failed" | "timeout" | "killed" | "output_limit";
+const MAX_OUTPUT = 1_000_000;
+
+async function readCapped(stream: ReadableStream<Uint8Array>, max: number, onOverflow: () => void) {
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  let truncated = false;
+  const reader = stream.getReader();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) {
+      truncated = true;
+      onOverflow();
+      break;
+    }
+    chunks.push(value);
+  }
+  return { text: new TextDecoder().decode(Buffer.concat(chunks)), truncated };
+}
 
 export async function docker(args: string[]) {
   const p = Bun.spawn(["docker", ...args], { stdout: "pipe", stderr: "pipe" });
-
-  const [stdout, stderr] = await Promise.all([
-    new Response(p.stdout).text(),
-    new Response(p.stderr).text(),
+  const overflow = () => p.kill();
+  const [out, err] = await Promise.all([
+    readCapped(p.stdout, MAX_OUTPUT, overflow),
+    readCapped(p.stderr, MAX_OUTPUT, overflow),
   ]);
   const exitCode = await p.exited;
-  return { stdout, stderr, exitCode };
+  return {
+    stdout: out.text,
+    stderr: err.text,
+    exitCode,
+    truncated: out.truncated || err.truncated,
+  };
 }
+
+
 
 export function checkId(id: string) {
   const flag = ID_RE.test(id);
@@ -80,7 +107,10 @@ export async function execCommand(id: string, cmd: string, timeoutSec = 10) {
 
   const ms = Date.now() - start;
   let reason: Reason;
-  if (r.exitCode === 0) reason = "ok";
+  if(r.truncated){
+    reason="output_limit";
+  }
+  else if (r.exitCode === 0) reason = "ok";
   else if ([124, 137, 143].includes(r.exitCode))
     reason = ms >= t * 900 ? "timeout" : "killed";
   else reason = "failed";

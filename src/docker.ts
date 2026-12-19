@@ -1,4 +1,5 @@
 import { stdout } from "bun";
+import { check } from "zod";
 
 
 
@@ -36,4 +37,11 @@ export async function createSandbox(id:string){
   ]);
 
   if (r.exitCode !== 0) throw new Error(`create failed: ${r.stderr.trim()}`);
+}
+
+
+export async function execCommand(id:string,cmd:string){
+
+    checkId(id);
+    return  docker(["exec",`sbx-${id}`,"sh","-c",cmd]);
 }

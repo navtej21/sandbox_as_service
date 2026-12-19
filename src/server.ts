@@ -4,7 +4,7 @@ const apikey=process.env.API_KEY;
 
 
 
-import { createSandbox } from "./docker";
+import { createSandbox, execCommand } from "./docker";
 
 const MAX_SANDBOXES = 5;
 const sandboxes = new Map<string, { createdAt: number }>();
@@ -25,6 +25,29 @@ async function createHandler(req: Request) {
   return json({ id }, 201);
 }
 
+async function execHandler(req: Request & { params: { id: string } }) {
+  if (!isAuthed(req)) return err("invalid or missing api key", 401);
+  const id = req.params.id;
+  if (!sandboxes.has(id)) return err("sandbox not found", 404);
+
+  let body: any;
+  try {
+    body = await req.json();
+  } catch {
+    return err("invalid json", 400);
+  }
+
+  const { cmd, timeoutSec } = body ?? {};
+  if (typeof cmd !== "string" || cmd.length === 0 || cmd.length > 10000) {
+    return err("cmd must be a non-empty string up to 10000 chars", 400);
+  }
+  if (timeoutSec !== undefined && !Number.isFinite(timeoutSec)) {
+    return err("timeoutSec must be a number", 400);
+  }
+
+  const result = await execCommand(id, cmd, timeoutSec);
+  return json(result);
+}
 
 
 
@@ -47,6 +70,7 @@ Bun.serve({
       return json({ ok: true });
     },
     "/sandboxes":{POST:createHandler},
+    "/sandboxes/:id/exec":{POST:execHandler}
   },
   fetch() {
     return err("not found", 404);
